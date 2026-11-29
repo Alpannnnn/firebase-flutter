@@ -30,6 +30,7 @@ class UserInfoScreen extends StatelessWidget {
           child: Column(
             children: [
               const SizedBox(height: 16),
+              /// Panggil FCMTokenCard
               const FcmTokenCard(),
               const SizedBox(height: 24),
               const Text(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Halaman yang dibuka ketika notifikasi di-klik.
 class NotificationDetailScreen extends StatelessWidget {
   final Map<String, dynamic> data;
 
@@ -8,7 +7,6 @@ class NotificationDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Pisahkan title & body dari data tambahan
     final extraData = Map<String, dynamic>.from(data)
       ..remove('title')
       ..remove('body');
