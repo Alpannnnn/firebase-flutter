@@ -209,8 +209,83 @@ class UserInfoScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               const FcmTokenCard(),
+              const SizedBox(height: 16),
+              const _TopicSubscriptionCard(),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopicSubscriptionCard extends StatefulWidget {
+  const _TopicSubscriptionCard();
+
+  @override
+  State<_TopicSubscriptionCard> createState() => _TopicSubscriptionCardState();
+}
+
+class _TopicSubscriptionCardState extends State<_TopicSubscriptionCard> {
+  bool _isLoading = false;
+
+  Future<void> _run(
+    Future<void> Function() action,
+    String successMessage,
+  ) async {
+    setState(() => _isLoading = true);
+    try {
+      await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(successMessage)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal: $e')));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Topik Notifikasi: kelas',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: _isLoading
+                  ? null
+                  : () => _run(
+                      NotificationService.subscribeToKelas,
+                      'Berhasil subscribe topic kelas',
+                    ),
+              icon: const Icon(Icons.notifications_active),
+              label: const Text('Subscribe'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _isLoading
+                  ? null
+                  : () => _run(
+                      NotificationService.unsubscribeFromKelas,
+                      'Berhasil unsubscribe topic kelas',
+                    ),
+              icon: const Icon(Icons.notifications_off),
+              label: const Text('Unsubscribe'),
+            ),
+          ],
         ),
       ),
     );

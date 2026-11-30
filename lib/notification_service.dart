@@ -29,6 +29,8 @@ class NotificationService {
     importance: Importance.max,
   );
 
+  static const String kelasTopic = 'kelas';
+
   static Future<void> init() async {
     // 1. Izin notifikasi (Android 13+ akan muncul dialog izin)
     final settings = await _messaging.requestPermission(
@@ -66,8 +68,6 @@ class NotificationService {
       debugPrint('[FCM] TOKEN BARU: $newToken');
     });
 
-    await _messaging.subscribeToTopic('kelas');
-
     FirebaseMessaging.onMessage.listen(_showForegroundNotification);
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
@@ -86,6 +86,16 @@ class NotificationService {
     if ((launchDetails?.didNotificationLaunchApp ?? false) && payload != null) {
       _openDetail(jsonDecode(payload) as Map<String, dynamic>);
     }
+  }
+
+  static Future<void> subscribeToKelas() async {
+    await _messaging.subscribeToTopic(kelasTopic);
+    debugPrint('[FCM] Subscribe topic $kelasTopic berhasil');
+  }
+
+  static Future<void> unsubscribeFromKelas() async {
+    await _messaging.unsubscribeFromTopic(kelasTopic);
+    debugPrint('[FCM] Unsubscribe topic $kelasTopic berhasil');
   }
 
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
