@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +32,29 @@ class NotificationService {
   );
 
   static const String kelasTopic = 'kelas';
+
+  static Future<void> saveTokenForUser(String uid, {String? token}) async {
+    final fcmToken = token ?? await _messaging.getToken();
+    if (fcmToken == null) return;
+
+    await FirebaseFirestore.instance.collection('users').doc(uid).set({
+      'fcmToken': fcmToken,
+      'email': FirebaseAuth.instance.currentUser?.email,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'uid': uid,
+    }, SetOptions(merge: true));
+    debugPrint('[FCM] Token disimpan ke users/$uid');
+  }
+
+  static Future<void> saveTokenForCurrentUser({String? token}) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      await saveTokenForUser(user.uid, token: token);
+    } catch (e) {
+      debugPrint('[FCM] Gagal simpan token: $e');
+    }
+  }
 
   static Future<void> init() async {
     // 1. Izin notifikasi (Android 13+ akan muncul dialog izin)
@@ -64,8 +89,11 @@ class NotificationService {
     } catch (e) {
       debugPrint('[FCM] Gagal mengambil token: $e');
     }
-    _messaging.onTokenRefresh.listen((newToken) {
+    await saveTokenForCurrentUser();
+
+    _messaging.onTokenRefresh.listen((newToken) async {
       debugPrint('[FCM] TOKEN BARU: $newToken');
+      await saveTokenForCurrentUser(token: newToken);
     });
 
     FirebaseMessaging.onMessage.listen(_showForegroundNotification);

@@ -80,6 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
+      await NotificationService.saveTokenForCurrentUser();
     } on FirebaseAuthException catch (e) {
       setState(() {
         _errorMessage = e.message ?? 'Terjadi kesalahan saat login.';
