@@ -1,127 +1,95 @@
-"""
-Web Pengirim Notifikasi FCM (HTTP v1) - versi Python (Flask)
+import socket
+from datetime import date, datetime
+from decimal import Decimal
 
-Install : pip install -r requirements.txt
-Jalankan: python app.py
-Buka    : http://localhost:5000
+from flask import Flask, request
+from flask.json.provider import DefaultJSONProvider
+from pymysql.err import OperationalError
+from werkzeug.exceptions import HTTPException
 
-Syarat: file service-account.json (dari Firebase Console) ada di folder ini.
-"""
-import json
-import os
-import sys
-from pathlib import Path
+from config import Config
+from db import close_db
+from responses import error, ok
+from routes import admin_api, mobile_api, web
 
-import requests
-from flask import Flask, render_template, request
-from google.auth.transport.requests import Request
-from google.oauth2 import service_account
 
-# Cari di folder ini dulu, jika tidak ada pakai yang di folder induk (notification_sender/)
-# Jika dijalankan sebagai .exe hasil PyInstaller, "folder ini" = folder tempat .exe berada.
-FROZEN = getattr(sys, "frozen", False)
-_HERE = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
-SERVICE_ACCOUNT_FILE = next(
-    (p for p in (_HERE / "service-account.json", _HERE.parent / "service-account.json") if p.exists()),
-    _HERE / "service-account.json",
-)
-FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
-CHANNEL_ID = "high_importance_channel"
+class JSONProvider(DefaultJSONProvider):
+    def default(self, o):
+        if isinstance(o, (datetime, date)):
+            return o.isoformat()
+
+        if isinstance(o, Decimal):
+            return int(o) if o == o.to_integral_value() else float(o)
+
+        return super().default(o)
+
 
 app = Flask(__name__)
-_credentials = None  # disimpan agar access token dipakai ulang selama masih berlaku
+app.json = JSONProvider(app)
+app.json.ensure_ascii = False
+
+app.teardown_appcontext(close_db)
+
+app.register_blueprint(mobile_api.bp)
+app.register_blueprint(admin_api.bp)
+app.register_blueprint(web.bp)
 
 
-def get_access_token() -> tuple[str, str]:
-    """LANGKAH 1: Ambil Access Token OAuth 2.0 dari Service Account.
-    Library google-auth yang membuat & menandatangani JWT untuk kita."""
-    global _credentials
-    if not SERVICE_ACCOUNT_FILE.exists():
-        raise RuntimeError("File service-account.json tidak ditemukan di folder python/ maupun notification_sender/.")
-    if _credentials is None:
-        _credentials = service_account.Credentials.from_service_account_file(
-            str(SERVICE_ACCOUNT_FILE), scopes=[FCM_SCOPE]
-        )
-    if not _credentials.valid:  # belum ada token / sudah kedaluwarsa
-        _credentials.refresh(Request())
-    return _credentials.token, _credentials.project_id
-
-
-def parse_data(text: str) -> dict:
-    """Ubah teks 'key=value' per baris menjadi dict (nilai selalu string)."""
-    data = {}
-    for line in text.splitlines():
-        if "=" in line:
-            key, value = line.split("=", 1)
-            if key.strip():
-                data[key.strip()] = value.strip()
-    return data
-
-
-def send_notification(form: dict) -> dict:
-    """LANGKAH 2: Kirim pesan ke FCM HTTP v1."""
-    access_token, project_id = get_access_token()
-
-    message = {
-        form["target_type"]: form["target"].strip(),  # "token" atau "topic"
-        "notification": {"title": form["title"], "body": form["body"]},
-        "android": {
-            "priority": "high",
-            "notification": {"channel_id": CHANNEL_ID},
-        },
-    }
-    if form["image"].strip():
-        message["notification"]["image"] = form["image"].strip()
-    data = parse_data(form["data"])
-    if data:
-        message["data"] = data
-    payload = {"message": message}
-
-    resp = requests.post(
-        f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send",
-        headers={
-            "Authorization": f"Bearer {access_token}",
-            "Content-Type": "application/json; charset=utf-8",
-        },
-        json=payload,
-        timeout=30,
+@app.get("/api/health")
+def health():
+    return ok(
+        {"status": "up", "server_time": datetime.now()},
+        "Server berjalan"
     )
-    return {
-        "status": resp.status_code,
-        "payload": json.dumps(payload, indent=2, ensure_ascii=False),
-        "response": resp.text,
-    }
 
 
-@app.route("/", methods=["GET", "POST"])
-def index():
-    form = {
-        "target_type": request.form.get("target_type", "token"),
-        "target": request.form.get("target", ""),
-        "title": request.form.get("title", "Halo Mahasiswa"),
-        "body": request.form.get("body", "Notifikasi dari web Python"),
-        "image": request.form.get("image", ""),
-        "data": request.form.get("data", "kategori=pengumuman\nid_pesan=001"),
-    }
-    result, error = None, None
-    if request.method == "POST":
-        if form["target_type"] not in ("token", "topic"):
-            form["target_type"] = "token"
-        try:
-            result = send_notification(form)
-        except Exception as e:  # tampilkan error apa pun ke halaman
-            error = str(e)
-    return render_template("index.html", form=form, result=result, error=error)
+HTTP_MESSAGES = {
+    400: "Request tidak valid",
+    404: "Endpoint tidak ditemukan. Periksa URL-nya.",
+    405: "Method HTTP tidak diizinkan untuk endpoint ini",
+}
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(e: HTTPException):
+    if request.path.startswith("/api/"):
+        return error(HTTP_MESSAGES.get(e.code, e.name), e.code)
+
+    return e
+
+
+@app.errorhandler(OperationalError)
+def handle_db_error(e: OperationalError):
+    return error(f"Gagal terhubung ke database MySQL: {e.args[-1]}", 503)
+
+
+@app.errorhandler(Exception)
+def handle_unexpected(e: Exception):
+    app.logger.exception(e)
+
+    if request.path.startswith("/api/"):
+        return error(f"Terjadi kesalahan di server: {e}", 500)
+
+    return "Terjadi kesalahan di server. Lihat log di terminal.", 500
+
+
+def _local_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "5000"))
-    if FROZEN:
-        # Versi .exe: pakai server produksi waitress (tanpa debug)
-        from waitress import serve
+    lan_ip = _local_ip()
 
-        print(f"FCM Sender (Python) berjalan di http://localhost:{port}", flush=True)
-        serve(app, host="127.0.0.1", port=port)
-    else:
-        # Mode development
-        app.run(host="127.0.0.1", port=port, debug=True)
+    print("=" * 60)
+    print(" Notification API + Web Admin")
+    print(f"  Web admin      : http://localhost:{Config.PORT}")
+    print(f"  Dari emulator  : http://10.0.2.2:{Config.PORT}/api")
+    print(f"  Dari HP (WiFi) : http://{lan_ip}:{Config.PORT}/api")
+    print("=" * 60)
+
+    app.run(host=Config.HOST, port=Config.PORT, debug=True)
