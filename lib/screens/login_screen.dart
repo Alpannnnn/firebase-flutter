@@ -1,9 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  const LoginScreen({super.key});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -13,12 +12,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
-  String? _errorMassage;
+  String? _errorMessage;
 
   Future<void> _login() async {
     setState(() {
       _isLoading = true;
-      _errorMassage = null;
+      _errorMessage = null;
     });
 
     try {
@@ -26,10 +25,9 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
-      //klo bisa, AuthWrapper auto deteksi perubahan stream
-    } on FirebaseException catch (e) {
+    } on FirebaseAuthException catch (e) {
       setState(() {
-        _errorMassage = e.message ?? 'Ada yang salah pas login.';
+        _errorMessage = e.message ?? "Email atau password salah.";
       });
     } finally {
       if (mounted) {
@@ -63,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 24),
 
               const Text(
-                "Selamat datang kembali :)",
+                "Welcome Back",
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
 
@@ -93,8 +91,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 16),
 
-              if (_errorMassage != null)
-                Text(_errorMassage!, style: const TextStyle(color: Colors.red)),
+              if (_errorMessage != null)
+                Text(_errorMessage!, style: const TextStyle(color: Colors.red)),
 
               const SizedBox(height: 16),
 

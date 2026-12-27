@@ -1,11 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_flutter/fcm_token_card.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_flutter/service/fcm_token_card.dart';
 
 class UserInfoScreen extends StatelessWidget {
   final User user;
 
-  const UserInfoScreen({Key? key, required this.user}) : super(key: key);
+  const UserInfoScreen({super.key, required this.user});
 
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
@@ -24,20 +24,36 @@ class UserInfoScreen extends StatelessWidget {
           ),
         ],
       ),
+
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const SizedBox(height: 16),
-              /// Panggil FCMTokenCard
-              const FcmTokenCard(),
+              CircleAvatar(
+                radius: 50,
+                backgroundImage: user.photoURL != null
+                    ? NetworkImage(user.photoURL!)
+                    : null,
+                onBackgroundImageError: user.photoURL != null
+                    ? (_, _) {}
+                    : null,
+                child: user.photoURL == null
+                    ? const Icon(Icons.person, size: 60)
+                    : null,
+              ),
+
               const SizedBox(height: 24),
+
               const Text(
                 "Informasi Pengguna",
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
+
               const SizedBox(height: 24),
+
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -46,8 +62,10 @@ class UserInfoScreen extends StatelessWidget {
                     children: [
                       Text("UID: ${user.uid}"),
                       const SizedBox(height: 12),
+
                       Text("Email: ${user.email ?? '-'}"),
                       const SizedBox(height: 12),
+
                       Text(
                         "Email Verified: ${user.emailVerified ? 'Ya' : 'Belum'}",
                       ),
@@ -55,7 +73,9 @@ class UserInfoScreen extends StatelessWidget {
                   ),
                 ),
               ),
+
               const SizedBox(height: 24),
+
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -64,6 +84,9 @@ class UserInfoScreen extends StatelessWidget {
                   label: const Text("Logout"),
                 ),
               ),
+
+              const SizedBox(height: 16),
+              const FcmTokenCard(),
             ],
           ),
         ),
