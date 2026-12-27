@@ -7,13 +7,13 @@ Aplikasi Flutter untuk login, menerima notifikasi FCM, dan menyimpan token peran
 - Login email/password
 - Dashboard user dan FCM token
 - Notifikasi foreground dan background
-- Detail notifikasi dengan ikon promo
+- Detail notifikasi dengan ikon keranjang
 - Subscribe/unsubscribe topic kelas
 - Token tersimpan di Firestore
 
 ## Tampilan
 
-| Dashboard | Detail promo |
+| Notifikasi Keranjang | promo |
 | :---: | :---: |
 | <img src="docs/images/dashboard.jpeg" alt="Dashboard" width="260"> | <img src="docs/images/notification-promo.jpeg" alt="Detail notifikasi promo" width="260"> |
 
@@ -39,7 +39,7 @@ python -m venv venv
 .\venv\Scripts\python.exe app.py
 ```
 
-Backend butuh `service-account.json` di folder `backend/`. File itu tidak ikut di repo.
+Backend butuh `service-account.json` di folder `backend/`. 
 
 ## Catatan
 
