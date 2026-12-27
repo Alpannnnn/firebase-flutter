@@ -53,4 +53,5 @@ backend/venv/
 *.py[cod]
 .env
 .env.*
+!backend/.env.example
 backend/service-account.json
